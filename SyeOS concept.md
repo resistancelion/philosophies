@@ -1,7 +1,7 @@
-# SyeOS (Systemic OS)
+# SyeOS (Systemetry OS)
 **Author: the same old Lion**
 
-_Version: 4.6.5_
+_Version: 4.6.5.1_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -294,7 +294,7 @@ Each and every hardware layer interaction must be tunneled through filter, limit
 
 Identificating data outside of the System Core Applications undergo masking procedure, and for identifiers that must be exposed - variability:
 HWIDs, device partnumbers, device names must be masked for Outside-Of-System-Core diagnostics, for example removable device HWIDs and drivers used must not be exposed to external software, instead it must be masked to "blank" or confusing data.
-MAC adresses for networking hardware must mutate frequently to avoid SigInt procedures from external (non-on-the device) intellegence and confuse internal (on-device: apps) intellegence, if any is present.
+MAC adresses for networking hardware must mutate per isolation container(context) to avoid SigInt procedures from external (non-on-the device) intellegence and confuse internal (on-device: apps) intellegence, if any is present.
 NATs masking must be in action to prevent ULApps and de-elevated containers from fingerprinting network traffic details: separate NATs for containers by default, IPV4<>IPV6 swapping for confusion, IP randomization as configurable parameter.
 Raw hardware data (streams) - visual, audio, etc -> Refer to further documentation, application isolation philosophy apply.
 This NAT practice must strictly apply not only to the ingoing traffic and inside tables, but also to the outgoing network traffic - site names, IP adresses or proxy endpoints must not match the real ones, example: proxy.com:1001 instead of SomeProxyCompanyVPNprovidername.net:2003
