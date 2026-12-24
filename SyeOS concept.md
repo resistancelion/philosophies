@@ -1,7 +1,7 @@
 # SyeOS (Systemetry OS)
 **Author: the same old Lion**
 
-_Version: 4.6.5.1_
+_Version: 4.6.5.2_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -11,6 +11,26 @@ The provided below philosophy must apply not only to the OS itself, but for appl
 Diffrent philosophy points in paragraps are listed as PN, where P is short for Philosophy and N is a number.
 
 ## Philosophies and Concepts
+
+### System Architecture Layers
+
+#### Application Hierarchy
+
+1. OS Core Applications (OS Core Apps)
+Kernel Space application with direct access to hardware, top execution and core-level priveleges divided into sections of responsibility of each module/application.
+Role: Hardware abstraction, security enforcement, event routing.
+Format: SCEF
+
+2. System Level Applications (SLApps)
+User space Level 1
+Role: System-wide resource handling (e.g., Window Manager, Password Manager), service mediation, user interaction and app management layer.
+Format: SyeELF
+
+3. User Level Applications (ULApps)
+User space Level 2
+Role: End-user productivity, content management and creation.
+Examples: Browsers, Editors, Games.
+Format: SueELF, ELF (Dynamic Linking allowed with ACL), Meta-App, Scriema Script.
 
 ### Apps
 
@@ -48,7 +68,7 @@ If the behavior is to be of a background or constant polling activity, but relie
 P7 Contextual help and app's FAQ/Manual must operate with every user(operator)'s choice about data formats on basis of principle `describe Energy cost vs. Security cost`
 
 #### Angelic Bus - event notification vs. polling
-_**Angelic Bus is an OS Core Applciation and must reside within Top Execution Priority range (Time Critical?).**_
+_**OS Core App and must reside within Top Execution Priority range**_
 
 Data point optimization and event-driven formulation of states, sub-optimal and optimal derivatives in functional parts rather than idle - i'll call it Angelic approach instead of Daemonic, thus way such task as VLC media player or PipeWire will be required to notify the hibernation/sleep inhibition only once - and the subroutine for such, will be disabled - the reverting event may occur when PipeWire signals that the playback is entirely silent for N seconds (like 10+) or when app such as a PipeWire crashes or leaves the operational context - the state recalls to previous or otherwise logically-deriven new state: it is a more concise solution than diagnostical analysis of the information that is being determinanently generated inside the system,complexing the layer of unwanted abstraction loops. For every change of systemic [state], a stack of conditional judging must apply - such software as PiperWire might be not only one preventing the auto-hibernation timing, per se.
 Such level of an API must be present not only in system services or system drivers, but also in every User Level Apps to further stabilize the system notoriety against stack overflows, unpredicted routine failures and such - app won't crash due to the driver crash in such philosophy, app will be notified of driver failure, leading to suspension or skipping of the activity (monitor disconnected -> media player pauses the playback).
@@ -317,7 +337,7 @@ General purpose data streams must be actively truncated/filtered down to expecte
 
 System hardware and information access level hierarchy must not only be contained, but disjointed whenever it can be.
 
-Hierarchical Access De-elevation (HAdE): acess privelegies to hardware spread downward from Core OS to system level applications (SLApps), to user level applications (ULApps) to lower-tier and midpoint applications, every level having less **acess rights**,, than previous - revoking access for application to certain HoDAP, revokles it also for apps, deriving their own access from that specific application. It may sound vulnerable when thought outside of the full picture, including only ULApps without SLApps and Core system - the point is not to make everything intertwined and dependant, the point is to make access hierarchy, dedicating the top access level to the most sturdy, unshakable parts of the architecture.
+Hierarchical Access De-elevation (HAdE): acess privelegies to hardware spread downward from OS Core to system level applications (SLApps), to user level applications (ULApps) to lower-tier and midpoint applications, every level having less **acess rights**,, than previous - revoking access for application to certain HoDAP, revokles it also for apps, deriving their own access from that specific application. It may sound vulnerable when thought outside of the full picture, including only ULApps without SLApps and Core system - the point is not to make everything intertwined and dependant, the point is to make access hierarchy, dedicating the top access level to the most sturdy, unshakable parts of the architecture.
 Android-style APs for applications and processes - route of accessing specific Hardware or Data Access Endpoint (HoDAP) creates Access Policy, if it doesn't have textual description filed to provide for user readibility, SLApps interfaces for AP control must provide plain text derivative to which application specific data route is attached and where, for **example**: 
 
 `"Config.json" at HoDAP ~/etc/applications/SonyPictureview/settings/Config.json from package EntyCodecStudio.SonyCamerasUtilities.SonyPictureView
@@ -418,7 +438,8 @@ To estable the connection, agreement between users is required, but to close, co
 
 #### Executable Formats
 
-* Binary executable format is ELF, for Core - SCEF.
+* Kernel(Core) App format is SCEF
+* Binary executable format is SyeELF
 * Meta-app executable format is folder (or packed archive folder) with meta-app layout inside.
 
 #### Application Binary Interface
@@ -427,9 +448,9 @@ To estable the connection, agreement between users is required, but to close, co
 
 Local artifact.
 
-##### ELF
+##### SyeELF
 
-Local or external artifact.
+Format based atop of an ELF, tailored at local and external executables.
 Position Independent Executables is the format for any SLApp and ULApp, fixed adresses is not supported for anything except the SCEF applications.
 Any fixed adress application running not in the proper context must be reported by ABI loader through Angelic Bus to Overseer and be forcefully converted to PIE on-flight.
 Dynamic linking for SLApp is not allowed, for other application files, it must follow Access Policies and Shadow CCL rules.
@@ -553,7 +574,7 @@ For the extended logical control, SyeOS must use internal configuration layer in
 For the sake of total lockdown and BIOS+Bootloader encryption lockdown, the Bootloader and SyeOS Hypervisor must support storing those configurations or encrypting/decrypting them through a Cryptvault Device.
 
 ##### Cryptvault Password Provider Service (CPPS)
-_**Core OS Application**_
+_**OS Core App**_
 
 In order to limit vulnerability of Cryptvault Devices, the OS's own service must isolate the device to itself exclusively during the OS shell runtime, providing cryptvault keys or cryptvault-encrypted/decrypted data to a specific HoDAPs [such Endpoints can be anything, files, strings, DB entries, device data streams, contacts, etc, ...] upon request.
 For this matter,  decrypted data must never ever enter the persistent memory, only encrypted data is granted to reside within it, unrelated to which device performs the encryption/decryptiion routine. If the decrypted data in RAM is to reach the drive, VMM notifies CPPS about it (swap/hibernation write event) and CPPS in turn strips or encrypts the data (if it is kept for cache sake) before signaling VMM that RAM is ready for dump operation, then VMM calls FSOS to perform write.
@@ -606,11 +627,11 @@ if the direct ct-time function code is impossible to implement, a delay function
 When the encrypted data contains strictly structured information, with set array of variety of characters, then deadweight noise characters must be introduced before encryption and removed after, random characters in random places - such as in Lion's p2p5 concept, global software update hash list(list of hashes with hash per user) must be distributed (TOTP + both points of obstructography)
 
 #### Application Heuristical Isolation Tool: Containers and VMs
-_**Application Heuristic Isolation Tool is a System Level Application (not the OS Core Application from which the whole functionality of the OS stems, but a vital part that must be protected and do not fall into the category of User Level Applications)**_
+_**Application Heuristic Isolation Tool is a System Level Application (not the OS Core App from which the whole functionality of the OS stems, but a vital part that must be protected and do not fall into the category of User Level Applications)**_
 
 Container [Configuration Logic:Containers] isolation is done through launching instance of the application inside an isolated Workspace context to limit its environment to virtually "clean" instance of the SyeOS without user data inside, it is done through plugging the HoDAPs and through providing Honeypot counterfeit HoDAPs; HWID Filter services are ran to imitate different running conditions and mask real HW IDs.
 **Workspace Container Environment** - plug type of Honeypot HoDAPs establish, any non-permitted interaction will be reported to callee service (Overseer for example), application operates within the global VMM context.
-**System Level Container Environment** - Hardware will be replaced with MITM type of HoDAP Honeypot, any call to real hardware will be imitated inside RAM or routed with fixed directives, leaving the spot for the permitted connections but logging everything, previous level of isolation (Workspace Level Isolation) practices also apply, but not only the SLApps are duplicatedly ran inside the isolated context, but a conterfeit System Service (OS Core Applications) such as VMM, FSOS & etc are ran to replace the real ones inside the containered environment to prevent any possibility on the middle-to-top level of security or behavioral issue.
+**System Level Container Environment** - Hardware will be replaced with MITM type of HoDAP Honeypot, any call to real hardware will be imitated inside RAM or routed with fixed directives, leaving the spot for the permitted connections but logging everything, previous level of isolation (Workspace Level Isolation) practices also apply, but not only the SLApps are duplicatedly ran inside the isolated context, but a conterfeit System Service (OS Core Apps) such as VMM, FSOS & etc are ran to replace the real ones inside the containered environment to prevent any possibility on the middle-to-top level of security or behavioral issue.
 **Virtual Machine Environment** - isolating and application inside a copy of the SyeOS, ran properly inside a Virtuial Machine Environment, applications emulate CPU and other hardware execution instructions of the SyeOS itself and the application tested.
 
 For isolating app from global VMM context inside the Container-type of isolation and to exchange applications/files both inside Virtual Machine and Container isolated Environments, a separate, altered versions of VMM and FSOS are required: VMM must work with isolated VMM space as a real memory space, making all metrics convincing for contained application, that it is indeed, working with real VMM, which operate not within another VMM, but within usual SyeOS instance; for the FSOS, it must report the hash of the exchanged files as the hash of original ones, and if the application is to request altered SLApp or Core Application binary/library, the _special_ version of FSOS will provide the byte-to-byde content of the original files content to those apps instead, while the version working in the RAM is the altered one.
@@ -632,7 +653,7 @@ Manual testing (running the A.H.I.T orchestrated by user)
 Regular Isolation - used for Workspace running or behavioral test recording.
 
 #### Overseer (Program Behavior Heuristic Scanner)
-**Overseer purpose is to run apps inside A.H.I.T environments and analyze their behavior both for hehavior analytics metric, performance metric and threat analysis. It is an SLApp**
+**OS Core App. Overseer's purpose is to run apps inside A.H.I.T environments and analyze their behavior both for hehavior analytics metric, performance metric and threat analysis**
 
 Deviations from declared ACLs will be considered a malware threat.
 Deviations from data security protocol ideology of SyeOS will be considered a spy threat.
@@ -726,7 +747,7 @@ If the application's CCL table is incompatible with the real declarations of met
 Source Code analysis
 
 Score is measured by the related count of total methods to the count of methods which have ftechniques stated as unwanted or forbidden in **CLS Basic** guidelines.
-CLS compliance is measured afterwards, by checking source code against list of {forbidden, unwanted, proper} coding techniques, applications with insufficient score will be marked as unsuitable to be used as Core OS (incompliance with any of CLS CRM) or SL App (uncompliant with CLS Basic).
+CLS compliance is measured afterwards, by checking source code against list of {forbidden, unwanted, proper} coding techniques, applications with insufficient score will be marked as unsuitable to be used as OS Core App (incompliance with any of CLS) or SL App (uncompliant with CLS Basic).
 
 ##### Thermodynamic Efficacy Coefficient score
 Run-time analysis
@@ -737,10 +758,10 @@ If the program Thermodynamical Activity (CPU/GPU load) while serving the data pr
 Performance scan
 The dynamic TEC measurement will be used to monitor quantity of activity spikes (TEC fluctuational fade/stabilization/spike) during execution of complicated mathematical operations will be added to OnDe analysis score.
 
-If the Application is not a new version of Core OS or SL App and has higher OnDe score than that of an average for previous OS Core scores, the app will trigger warning flagging the coding techniques as unusually sophisticated (high optimization is not always a sign of malware, but user input will be required to clarify the situation)
+If the Application is not a new version of OS Core App or SL App and has higher OnDe score than that of an average for previous OS Core scores, the app will trigger warning flagging the coding techniques as unusually sophisticated (high optimization is not always a sign of malware, but user input will be required to clarify the situation)
 
 #### Overseer Real-Time Protection module
-_**Core OS App**_
+_**OS Core App**_
 
 ##### Access List violation reporting
 VMM, FSOS, meta-lib & other OS services provide reports to Overseer every time an application process tries to call CCL or HoDAP it doesn't has permission to.
@@ -886,7 +907,7 @@ While tiering and optimization is good, data integrity is no less important - lo
 If the RAM amount is insufficient to work with partitions using RAM DS, auto-tiering will suggest disabling the RAM DS.
 
 #### FileSystem Orchestration Service (FSOS)
-_**Core OS Application**_
+_**OS Core App**_
 
 FSOS is all-in-one service to provide interaction layer betwen apps and FileSystem I/O operations, it itself doesn't provide FS Driver logic, instead it interacts with the available candidates and orchestrates them.
 FSOS must incorporate in itself the principles of how Zettabyte File System work, RAM DS support and more importantly - hash check practices (if the selected FS doesn't support the Hash in inode/file metadata, then FSOS must store it in DB file on partition related)
@@ -1007,7 +1028,7 @@ Space Overflow limit for EI/Content abundant writes is defined by EI/content gen
 2. for the configuration part, it is not made/read by FSOS, FSOS must not know here how to read/operate/parse configuration: it must be read by the COnfiguration Service and passed only as a Object-Driven/Method-Driven variable change/edition model tot he FSOS, same for Metadata stripping: if supported by some interpreting step, then use, if not - then ignore, yes it does introduce supply-chain weak point, but it offloads the unwanted functionality, model is library-based, so if anyone to harden security - they can configure compilation process to bake libraries inside FSOS, as well as to configure any other application - Core or user-space level.
    
 #### Ext5 FileSystem Driver (Ext5FSD)
-_**Core OS Application**_
+_**OS Core App**_
 
 Ext5 is main FileSystem Format recommended to use within SyeOS.
 Ext5 filesystem must incorporate in itself the principles of how Ext4 stores data and per-file metadata storage in inodes to be able to specify the tags, categories, score & etc not in the file itself, but within the FileSystem, agnostically to the file type, such method must have isolated compartment for file's hash, which cannot be altered through user tools, but indeed will be assigned only by the OS Ext5 FSD.
@@ -1016,8 +1037,8 @@ Such meta tags may be used by users to add notes to their files, so Ext5 must ha
 Encrypted folders support - inodes within encrypted sections must not be readable before the decryption and must be marked as encrypted.
 Ext5 also provide support for DPC storage.
 
- #### RAM Drive Service (RAM DS)
- _**Core OS Application**_
+#### RAM Drive Service (RAM DS)
+ _**OS Core App**_
  
  A simple driver providing ability to store files in RAM (thjs service's memory), imitating the physical media device I/O channel.
  
@@ -1037,7 +1058,7 @@ All of the library/application will be loaded into the memory.
 
 ##### RAM re-population cycle avoidance
 
- For specified by the OS administrator application and OS Core Applications, if the option to write and request from multiple memory banks is present, then it should do such way, filing a Hedged Requests and returning to the execution context only the data, that was received the fastest, denying or ignoring the further responds on RAM queries.
+ For specified by the OS administrator application and OS Core Apps, if the option to write and request from multiple memory banks is present, then it should do such way, filing a Hedged Requests and returning to the execution context only the data, that was received the fastest, denying or ignoring the further responds on RAM queries.
 
  Also relays information about latencies, real speeds and segfault events to Memory Health Service.
  
@@ -1089,7 +1110,7 @@ Specific HIDs can be assigned to Container, to support isolated & multi-HID inpu
 
 ##### Workspace
 
-Workspace is a hierarchical supremitive of Container, a set of a specific to it rules and parameters to run programs, in pair with its own Work Screen (instead of so-called Virtual Desktop), thus the Work Screen provider is the same application providing the Workspace functionality itself, interacting with MUIPS, ACL/CCL/AP management, app configuration and requesting Core OS Apps to provide certain access to hardware, Core OS Application or System Level Application.
+Workspace is a hierarchical supremitive of Container, a set of a specific to it rules and parameters to run programs, in pair with its own Work Screen (instead of so-called Virtual Desktop), thus the Work Screen provider is the same application providing the Workspace functionality itself, interacting with MUIPS, ACL/CCL/AP management, app configuration and requesting OS Core Apps to provide certain access to hardware, OS Core App or System Level Application.
 Workspace parameters can define its containment level, from none all the way up to VME, with its own method to use & re-use containment layouts, such the way that structure similar to A.H.I.T environments can be re-used by user for different targets.
 Apart from just the conceptual weights, a proper Workspace must have its own WorkScreen - a set layour of applications used as the main interaction environment for Workspace [=not dictated it to be for usual Visual Interfaces only] it defines a set of apps, their relations and processes environment; for visual applications such apps can be File Navigator, Virtual Machine Viewport, Text Editors, Local NotebookLM Window, Music Player, Taskbar, etc; For the non-visual it may be audio assistant, item categorizer or even network router, network server, device data stream listener, etc.
 Configuration of Workspace must provide a way to execute certain appointed by user actions when specified event occurs -  an [Angelic Bus, Listener.EndPoint]
