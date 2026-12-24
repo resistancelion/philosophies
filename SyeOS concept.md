@@ -1,7 +1,7 @@
 # SyeOS (Systemic OS)
 **Author: the same old Lion**
 
-_Version: 4.6.3_
+_Version: 4.6.4_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -415,7 +415,11 @@ To estable the connection, agreement between users is required, but to close, co
 1. if the user is at lower tier, the connection will be closed for the user only
 2. If the user is at higher tier and the hardware running the Workspace is functioning as the Mainframe (the user with the higher privelegies level is not local too), then the action selected by the System Administartor will be executed
 3. If the user is the host, then the connection will be closed.
-   
+
+#### Executables
+
+Main executable format is ELF. 
+
 #### Crypto and passkeys
 
 ##### FileSystem hash integrity
@@ -722,13 +726,13 @@ Networking services, clipboard service and keyboard filter service will report t
 
 **Heuristical scanning**
 1. Unified Input Stream Interception:
- Gatekeeper cross-references the outbound payload with metadata supplied directly by FSOS and CPPS on-the-fly. real-time verification include:
+ Gatekeeper cross-references the outbound payload with semantic metadata, tags and hashes supplied directly by FSOS and CPPS on-the-fly. real-time verification include:
  A) In-Flight Content Hash Verification: FSOS reports the clean, stripped content hash of any data being buffered for transmission. If this hash matches a restricted file, system internal dump, or isolated application dependency, the transmission is halted.
  B) Transient Secret Sniffing Prevention: Gatekeeper pulls active Transient Session Secrets structures from CPPS memory. Any occurrence of raw passwords, active tokens, or cryptographic remnants within the network or bluetooth frame buffers triggers immediate isolation.
  C) Semantic Tag Matching: Ext5FSD passes attribute tags and "paperclips" associated with the source container context. Files labeled with high-security classification or contextual isolation markers cannot be exposed to outbound connections.
 
 2. Behavioral Drift and Steganography Detection:
- Gatekeeper works in close synergy with the Overseer Critical Performance Scorer Module. If a process attempts to transfer low-complexity, static data streams (e.g., a blank image or steady audio feed), but the dynamic TEC score shows anomalous CPU/GPU cycles consumption during packet assembly, Gatekeeper flags the operation as Steganographic Leak Attempt (Shape: Cross / Color: Red), terminating the operational context immediately.
+ Gatekeeper works in close synergy with the Overseer Critical Performance Scorer Module (esentially CLS-CRM status and typical OnDe score detected on simulational runs, current TEC) and semiotic data provided by the VMM (to  where the current process has scope to be able to access to, which declarative acess policies it has). If a process attempts to transfer low-complexity, static data streams (e.g., a blank image or steady audio feed), but the dynamic TEC score shows anomalous CPU/GPU cycles consumption during packet assembly, Gatekeeper flags the operation as Steganographic Leak Attempt (Shape: Cross / Color: Red), terminating the operational context immediately.
  Uniformely, if TEC of network interface(s) for the process is abnormally high, Gatekeeper must freeze the process upon investigating before un-freezing it and releasing from the active monitoring process if the traffic doesn't contain sensitive data and meet the expectations from the application (parallel Obstructography to Steganography detection).
  
 3. Network Gateway Shutdown:
