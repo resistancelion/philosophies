@@ -1143,6 +1143,7 @@ More importantly, it is oriented at the human language poetry and functions as t
 4. Clarifying ("in", "from", "through") - ties sub-object or descriptor/Mapping Object ("Frame", "Border[0]" - "Border number 0", HoDAP)
 * Divided Scoper: function/method or macro-block with separate Paragraph/Chapter Name Header atop, ":" followed by a white-space character.
 * Footnote: external resolution table, which clarifies the exact adress, when vague or unfilled Mapping Subject is provided - for exmaple which ABI/theme/graphical engine to choose when text does not specify that.
+* Premature Barrier (";") closes the clause without anaphora. Unlike "," and "in", it doesn't pass on the referenced subject in the Anaphora Stack. It closes the current transaction or clause and escapes the current context or freezes it until the Mapping Subject or Footnote clarification.
 
 ##### Pass example:
 
@@ -1194,6 +1195,11 @@ For the subscript - the definition can be too, have exponentional self-reference
 3. Colons ":" vs ":":
 Colon after __verb__ with list is always iinterpreted as an indexed array ([0..N-1]), not as an arbitrary fields of structure.
 
+4. Semicolons - Premature Barriers:
+In CLI mode, semicolons act as separator for one-line commands in boundary of single call, separating the HoDAPs of one command from the another.
+In the Footnote, it acts as a Footnote resolution upcounter, if inside the "¹" footnote somewhere along the line, un-encapsulated ";" resides, then the next sentence after it will be treated as a separate resolution, for multiple blank case it will be: "¹;;" - resolving the 1st, 2nd and 3rd superscripts.
+It cannot be used as Divided Scoper or a Qualifier.
+
 ##### Localization
 
 Parser options:
@@ -1205,6 +1211,7 @@ Parser options:
 Localization can only be defined in a separate file, mapping the identifiers, subordination orders and parsing options.
 Localization package cannot re-map that the blank(white-space characters) cannot be used as a proper token content (string parsing and such done separately and still falls under the regular rules).
 Adding white-space character to the map, will result in critical error.
+Localization cannot re-define the token and control character roles.
 
 Extension: *.sp-loc/*.sp-l
 
