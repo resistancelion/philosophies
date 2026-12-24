@@ -1,7 +1,7 @@
 # SyeOS (Systemic OS)
 **Author: the same old Lion**
 
-_Version: 4.6.4.4_
+_Version: 4.6.5_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -486,7 +486,7 @@ On the other half, the source code of every application must be stored in a pack
 If user requires, then compilation process will be performed, the resulting binaries then will be updated on the next system start-up/reboot.
 User-Level Application modification during the user session, on the other hand, won't be locked down by default, but it must be provided to user as machine-wide or/and user-wide setting, the machine-wide setting will act as a HAdE.
 Such lockdown must be effectuated as both hardware lock on driver/Lowe-Level Supervisor (>Bootloader) level and in-system Access Policy strict limitation not to write to the Binaries location during the normal OS loop (lifted only in system update mode).
-LBA lockdown API command must be issued during the initial Core start-up sequence, if the suitable Bootloader in use, access isolation hypervisor will be put to use, as a means of semi-easy routine to follow, OS could make use of the encryption services to simply keep part of the binaries encrypted after the installation/update process and keep decrypted binary code only in RAM during the operation loop (do not include in hibernation file).
+LBA lockdown API command must be issued during the initial Core start-up sequence, if the suitable Bootloader in use, access isolation hypervisor will be put to use, as a means of semi-easy routine to follow, OS could make use of the encryption services to simply keep part of the binaries encrypted after the installation/update process and keep decrypted binary code only in RAM during the operation loop (do not include in hibernation and swap files).
 
 ##### IOMMU/DMA lockdown
 
@@ -556,7 +556,7 @@ For the sake of total lockdown and BIOS+Bootloader encryption lockdown, the Boot
 _**Core OS Application**_
 
 In order to limit vulnerability of Cryptvault Devices, the OS's own service must isolate the device to itself exclusively during the OS shell runtime, providing cryptvault keys or cryptvault-encrypted/decrypted data to a specific HoDAPs [such Endpoints can be anything, files, strings, DB entries, device data streams, contacts, etc, ...] upon request.
-For this matter,  decrypted data must never ever enter the persistent memory, only encrypted data is granted to reside within it, unrelated to which device performs the encryption/decryptiion routine.
+For this matter,  decrypted data must never ever enter the persistent memory, only encrypted data is granted to reside within it, unrelated to which device performs the encryption/decryptiion routine. If the decrypted data in RAM is to reach the drive, VMM notifies CPPS about it (swap/hibernation write event) and CPPS in turn strips or encrypts the data (if it is kept for cache sake) before signaling VMM that RAM is ready for dump operation, then VMM calls FSOS to perform write.
 
 _Suggested Cryptvault Device: YubiKey_
 
@@ -1186,7 +1186,7 @@ More importantly, it is oriented at the human language poetry and functions as t
 (example: Window -> MetafiedUIWM.WindowClass.CreateInstance())
 * Operation: executes an action on the given Mapping Subject, esentially a method/function-type of Mapping Subject, immediately called/executed after the fact - can be an internal logic operation to, like "Add" (adds number, or element to the element collection/array/set)
 * Qualifier: parameter or inscriptory property assigner - enum, number, direction, mask or role specificator (" with 4 pixels ", "by 4 pixels", "by five", "from Screen", "upper", "previous", "next")
-* Composer: conjunction specificator. 3 types:
+* Composer: conjunction specificator. 4 types:
 1. Linking ("and", ",") - supplies the local context in the next clause
 2. Collecting (":", "(" + Token + "," + Token + ")") - unpacks array, collection, set, enumartion or set of the child nodes.
 3. Isolating (paragraph, dot) - isolates the context from the other contexts, defines context abstraction layer
