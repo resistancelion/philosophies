@@ -1,7 +1,7 @@
 # SyeOS (Systemic OS)
 **Author: the same old Lion**
 
-_Version: 4.6.0.1_
+_Version: 4.6.1_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -493,9 +493,18 @@ Wrap OS Core into isolated environment (Level -1), which won't have any file sys
 During the boot process, bootloader will forcefully enable Intel VT-x/AMD-V flags, prepare the respective EPT/NPT to intercept drives MMIO registers and forward it to IOMMU, wrapping the guest OS inside a single virtualization frame, which will tunnel communication between core and storage devices;
 During the data exchange loop, Bootloader's Hypervisor will deny communications (SQEs) if they fell under the limitations (Start Block + End Block, write[0x01]/read[0x02] operation), replacing the response with error stack instead;
 Intel VT-d/AMD-Vi must be configured by the Bootloader Hypervisor to limit DMA feature for storage devices to only Hypervisor's physical memory region.
+D. For the support of SyeOS itself and anti-tamper functionality, Bootloader must also support the OS Core API (launch arguments) partition/LBA lockdown, translating the access to the SyeOS's hypervisor.
+
 Plus protocol/config to limit particular content of the storage drive to be read only once after the hardware wake-up/start-up.
 **Note: BitVisor**
 
+
+##### OS Core Hypervisor
+
+For the hardware/PCIE info stack lockdowns, it must support the both on-run and pre-run exchange of HWIDS/device blockade:
+After reading the configuration saved, bootloader passes to its or SyeOS's Hypervisor instructions on which devices and LBAs to lock or block.
+For the extended logical control, SyeOS must use internal configuration layer instead.
+For the sake of total lockdown and BIOS+Bootloader encryption lockdown, the Bootloader and SyeOS Hypervisor must support storing those configurations or encrypting/decrypting them through a Cryptvault Device.
 
 ##### Cryptvault Password Provider Service (CPPS)
 _**Core OS Application**_
