@@ -1,7 +1,7 @@
 # SyeOS (Systemic OS)
 **Author: the same old Lion**
 
-_Version: 4.6.1_
+_Version: 4.6.2_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -1208,6 +1208,7 @@ Colon after __verb__ with list is always iinterpreted as an indexed array ([0..N
 In CLI mode, semicolons act as separator for one-line commands in boundary of single call, separating the HoDAPs of one command from the another.
 In the Footnote, it acts as a Footnote resolution upcounter, if inside the "¹" footnote somewhere along the line, un-encapsulated ";" resides, then the next sentence after it will be treated as a separate resolution, for multiple blank case it will be: "¹;;" - resolving the 1st, 2nd and 3rd superscripts.
 It cannot be used as Divided Scoper or a Qualifier.
+Paired with the Footnote exponents and filters, ";" must be placed AFTER the declaration: "¹*¹;"
 
 ##### Localization
 
