@@ -1,7 +1,7 @@
 # SyeOS (Systemic OS)
 **Author: the same old Lion**
 
-_Version: 4.6.2_
+_Version: 4.6.3_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -1284,6 +1284,11 @@ Function to organize the content of directory or/and subdirectories into pseudo-
 To mitigate Digital Data Dark Age, SyeOS installers all supply with all of the system packages intact, just keeping the targeted configuration as main selection for installation process.
 To limit the Supply Chain attacks binaries must be built during the installation process from the source files, confirming that the only applications which could've been contamined is the installer bootloader, installer itself and compiler.
 To optimize code execution further, compiler flags for support of CPU-specific instructions will be embedded into build configuration, so that the any program will gain as much benefit from hardware configuration as it can.
+Target configuration is set of rules, determining the compilation defines, configuration of the packages, set of the packages and initial configurations for the users or even the pre-made user profiles, with data supplied (photos/config docs/etc).
+
+Supply Chain Attacks is limited by pivoting around base check-up and compile language and making the compiler suitable to check against Graph/Map by hand compilation, following the logic and mapping by human interaction, at this level the base level AST parser and codebase checker must be built, after this parser/checked the later, more complex compiler can be built on-fly, relying on it, this main checker must be responsible for such logic as hash verification also, so no mishashing may occur during the verification process.
+
+**Note: Likely base for the language 1 level is Zig due to its open WASM mapping**
 
 # Conclusion
 if you think hard enough, all of the UI of SyeOS could be drawn inside a Console Shell…
