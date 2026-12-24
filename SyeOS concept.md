@@ -1,7 +1,7 @@
 # SyeOS (Systemic OS)
 **Author: the same old Lion**
 
-_Version: 4.6.4_
+_Version: 4.6.4.4_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -58,7 +58,7 @@ Event - triggering point caused by specific system or application state, firing 
 Listener - an entry in event listener's database, connecting specific event (System time/date change)
 Listener.EndPoint - may be an adress of a process method PID:Method(), and adress of library method /library/path/sample/lib.so:Method(), anl shell command line/app calling "bash echo script", an path to write /dev/virtual/EthernetActivityLoss. Will be called when event occurs, passing either none of the arguments, or event data object
 Listener.ReceivesDataObject (Boolean)
-Listener.Repeat (Int) - how many times to repeat, if set to -1, then the event is 
+Listener.Repeat (Int) - how many times to repeat, if set to -1, then the event is correct and just misconfigured, this behavior is ignored, but if the value is lower in negative spectrum, an error is triggered and event is never called (Integer Overflow error). Default value is 0, which mean no repeat is necessary (triggers single time only)
 Listener.InfRepeat (Boolean) - if true, Listener.Repeat will be ignored, and instead listener will be called every time Event occurs
 Listener.CallOnMissRepeat = {None from past stack; One from past stack; Every from past stack}
 Listener.CallOnMissRepeatOneTimeStackPos = MASK ({First, Last, Center, All})
@@ -341,11 +341,11 @@ Creatinng new ACLs for libraries will create new meta-libraries for them, specif
 ##### Process-based
 
 An application, process may expose a fixed set of pointers to its methods calling adresses or to its variables, this set is called Calling Control List (CCL)
-Such sets of on-fly calling must also have ACL and be strictly limited by the Sibliage level.
+Such sets of on-fly calling must also have ACL and be strictly limited by the Siblingage level.
 
-##### Sibliage:
+##### Siblingage:
 **Application and Package based**
-If the application is one providing the functionality through HoDAP, AP or CCL for the other, lower tier of privelegies application it is considered **Functionality Provider** [by ]{.underline} **AS**(App Sibliage)
+If the application is one providing the functionality through HoDAP, AP or CCL for the other, lower tier of privelegies application it is considered **Functionality Provider** [by ]{.underline} **AS**(App Siblingage)
 FP by AS, which has rights over other application and is required to be ran first before the other application is running is considered **Parent** by AS.
 Applications with Parent status is able to access the Children App's full CCL without explicit limitations to counted set of CCL elements.
 **Parent** by AS can provide its ACL/AP traits to Children or limit them, when the parent application calls Children it can directly manage its RAM/VRAM without CCL wrapping.
@@ -353,11 +353,11 @@ Applications with Parent status is able to access the Children App's full CCL wi
 **Neighbour** by AS are applications that share the same Access Policies traits and Providers/Parents.
 
 **Process based**
-If the App Proccess is calling another Application to be instantiated as a new Process, it is a **Parent** process by **PS** (Process Sibliage)
+If the App Proccess is calling another Application to be instantiated as a new Process, it is a **Parent** process by **PS** (Process Siblingage)
 If the App Process is the Process called into instantiation by other App Process, it is considred Children by PS.
 Parents by PS can only use CCLs on Children application processes if they have their declared ACL permissions, otherwise they are forbidden to; They cannot use direct control of the RAM/VRAM of the children processes.
 Parent by PS can specify the new process's start-up parameters, limit or expand the Children execution context (within its own eligibility spectre), provide to it HoDAP access and manage the Process's execution state (freeze/unfreeze/terminate, lower Time Priority).
-Being Parent by PS absolutely does not equal to being Parent by AS, the caller application cannot fully manage the app called, instead it is just providing to it its own or even more limited execution context, it doesn't automatically grant permission to execute CCL calls, their list must be negotiated through Sibliage API during the run time.
+Being Parent by PS absolutely does not equal to being Parent by AS, the caller application cannot fully manage the app called, instead it is just providing to it its own or even more limited execution context, it doesn't automatically grant permission to execute CCL calls, their list must be negotiated through Siblingage API during the run time.
 Neigbours by PS are processes called within the same execution context (container).
 Neighbour and Children apps cannot execute CCL calls, exchange HoDAPs without explicit Acces Policies, declaring two apps to be eligible to be classified as a Relatives by PS in ACLs before the run-time (ACL/meta-app declaration) grants them access to calling specified list of CCL calls.
 
@@ -416,9 +416,51 @@ To estable the connection, agreement between users is required, but to close, co
 2. If the user is at higher tier and the hardware running the Workspace is functioning as the Mainframe (the user with the higher privelegies level is not local too), then the action selected by the System Administartor will be executed
 3. If the user is the host, then the connection will be closed.
 
-#### Executables
+#### Executable Formats
 
-Main executable format is ELF. 
+* Binary executable format is ELF, for Core - SCEF.
+* Meta-app executable format is folder (or packed archive folder) with meta-app layout inside.
+
+#### Application Binary Interface
+
+##### SyeCore Executable Format (SCEF)
+
+Local artifact.
+
+##### ELF
+
+Local or external artifact.
+Position Independent Executables is the format for any SLApp and ULApp, fixed adresses is not supported for anything except the SCEF applications.
+Any fixed adress application running not in the proper context must be reported by ABI loader through Angelic Bus to Overseer and be forcefully converted to PIE on-flight.
+Dynamic linking for SLApp is not allowed, for other application files, it must follow Access Policies and Shadow CCL rules.
+Additional headers required:
+* Access Control List
+* Required HoDAP and Calling Control Lists
+* Hashes pre-calculated by CPPS
+* Measured CLS
+* Measured TEC + OnDe
+* Isolation class specification
+
+If application is not a proper SyeOS ELF application, ABI will report it to the Overseer.
+If hash check before mapping the application fails, ABI will refuse to load it and report the failure to the Overseer.
+If application executable file, after communicating with the FSOS, turns out to be writable, ABI will refuse to load it and report to the Overseer.
+Real adresses will never be exposed to the application, only pre-flight (before the run) of the library or executable will be given to the application, and through the wrapped handle VMM will adapt the adressing operation, ABI in turn should replace the given adresses in the application, dynamically/statically linking it, mapping them for the future application run-time.
+For each separate process adresses must be isolated separately.
+Pointer math for adresses supported in the strict zone of the normal target library deviation itself, thus limiting the possibility to alter the foreign to the current binary, executables behavior.
+Relocations within the outside libraries and applications is supported only if the CCL convention requirement is approved by higher access level caller, for those relocations VMM will move the shadow CCL instead of editing libraries in memory, unless ACL specifies otherwise and this is approved by higher order caller.
+If there's no proper resolution for the issue, user/administrator action will be requested to resolve the access violation and approve/plug/disprove the requested, writing ACL, CCL to the newly created cache for the non-SyeOS application. Depending on the system configuration, Siblingage properties can be specified outside the application header.
+
+##### Meta-app
+
+Meta application is type of application constructed by specifying Meta-app layout, determining the required APs, set of required apps/framework apps, their CCL & HoDAP interaction layout and if needed - their unified Metafied UI layout file or/and their respectible application windows layout.
+After creating a proper Meta-app layout it can be installed locally or globally as a ULApp package.
+Meta-app layout is configuration files describing HoDAP interaction - base logic layout, UI layout, style, link references, Access Policies specifications (Siblingage, Access Points, etc) in XML, HTML, JSON, INI, CSS, CSV or Scriema format +- appicon (folder with image files) + file named HEADER in any of the given formats, describing the application for the preview/info data, giving it a proper name, main application loop file is called MAIN.
+
+Meta-App UI layout cannot rely on other application's ready-made or assumed UI layout to keep out the strangling deviations.
+For the meta-app security checks, ability to write to the content by default is not restricted, but it can be configured as a manual rule, so pre-made and installed meta-apps cannot be edited without creating a separate meta-app package, hash checks performed by the FSOS on file writes and if configured, re-calculated before execution.
+No-write access policy is enforced by the meta-app loader, making essential code parts unreachable during the execution time and writing to them prohibited inside meta-app's own context.
+
+_Meta-app layouting can be used to construct IDEs from Code Editor, File Navigator, Compiler and Graphical Debugger applications_
 
 #### Crypto and passkeys
 
@@ -468,7 +510,7 @@ Limit direct access to the GPU memory buffer to the trusted System-Level Applica
 
 Proper timestamping with unchangable CSAC (Chip Scale Atomic Clock) is highly advised.
 Every hibernation, boot-up, restart and shutdown attempt must be timestamped with the current system clock and logged for some time in memory readable only by the OS Core [encrypted with autogenerated passkey].
-Then, to prevent "time-dillation" cryptography attacks, the OS must reject attemp to boot-up if the system time is lower or exact to the latest logged event, error correction = 2-3x measurement error margin.
+Then, to prevent "time-dilation" cryptography attacks, the OS must reject attemp to boot-up if the system time is lower or exact to the latest logged event, error correction = 2-3x measurement error margin.
 
 ##### Bootloader encryption with TPM/Hand-Held or Built-in Cryptvault
 
@@ -480,7 +522,7 @@ Supported: TPM/plugged-in Hand-Held cryptvault
 Supported, but not advised: manually entering passkey string
 Supported, but not advised: no encryption.
 
-If chosen, Bootloader will be encrypted during the initial set-up, any update procedure couldn't be done inside the guest OS and requires using a separate Bottloader Update mode with offline ready-made upgrade pack (even if loaded from the main OS data partition).
+If chosen, Bootloader will be encrypted during the initial set-up, any update procedure couldn't be done inside the guest OS and requires using a separate Bootloader Update mode with offline ready-made upgrade pack (even if loaded from the main OS data partition).
 
 
 ##### Bootloader parition management
@@ -734,6 +776,7 @@ Networking services, clipboard service and keyboard filter service will report t
 2. Behavioral Drift and Steganography Detection:
  Gatekeeper works in close synergy with the Overseer Critical Performance Scorer Module (esentially CLS-CRM status and typical OnDe score detected on simulational runs, current TEC) and semiotic data provided by the VMM (to  where the current process has scope to be able to access to, which declarative acess policies it has). If a process attempts to transfer low-complexity, static data streams (e.g., a blank image or steady audio feed), but the dynamic TEC score shows anomalous CPU/GPU cycles consumption during packet assembly, Gatekeeper flags the operation as Steganographic Leak Attempt (Shape: Cross / Color: Red), terminating the operational context immediately.
  Uniformely, if TEC of network interface(s) for the process is abnormally high, Gatekeeper must freeze the process upon investigating before un-freezing it and releasing from the active monitoring process if the traffic doesn't contain sensitive data and meet the expectations from the application (parallel Obstructography to Steganography detection).
+ The TEC is also determined by Gatekeeper peak buffer limit paired with the transmission type priority (if it is a live broadcast, other vital control type of broadcast, instead of halting the service, Gatekepeer pauses itself from analyzing this traffic until the hail calms).
  
 3. Network Gateway Shutdown:
  Upon detecting a critical violation, Gatekeeper fires an immediate top-priority interrupt via Angelic Bus (SYS_FLUSH_CRYPTO), commands Overseer to execute Immediate Container Termination for the offending Handle_ID, and temporarily plugs the communication interface driver to ensure zero packet escape before the operator reacts.
@@ -889,13 +932,13 @@ Clean-up procedure is suggested, driver proposes the proper shredding technique 
 File write sequence:
 1. Forming new EntryInfo(EI) for the WAL appendage, scanning the easiest and more fast to verify changes
  Measuring EI size, checking if the storage space is available -> writing EI with mask EI_P1_READY && EI_P2_UNREADY && EI_NO_CONTENT OR ERR_FSOS_NO_SPACE_LEFT
-3. Second-pass analysis, hash/stripped meta/etc
+2. Second-pass analysis, hash/stripped meta/etc
  Measuring space required for EI change -> adding to the fields of newly formed EI, changing marker to the EI_P1_READY && EI_P2_READY && (Content/NoContent OR ERR_FSOS_NO_SPACE_LEFT
-4. Encryption of the content, on fail -> ERR_FSOS_CRYPTO_FAIL, no continuation to operation 5
-5. Measuring storage space available -> changed content being written to the data storage, marker is set to: EI_P1_READY + (whatever is here) + EI_CONTENT_PUT OR ERR_FSOS_NO_SPACE_LEFT
+3. Encryption of the content, on fail -> ERR_FSOS_CRYPTO_FAIL, no continuation to operation 5
+4. Measuring storage space available -> changed content being written to the data storage, marker is set to: EI_P1_READY + (whatever is here) + EI_CONTENT_PUT OR ERR_FSOS_NO_SPACE_LEFT
 
 Binary sum for marker when all tasks finished must equal 0. In case of error, the failed step adds EI_OP_ERROR to the marker.
-After the read/write operations finished as 2-3-5 or 2-5-3, FSOS sends related event to the Angelic Bus.
+After the read/write operations finished as 2-3-4 or 2-4-3, FSOS sends related event to the Angelic Bus.
 
 ##### Hash collision avoidance
 To mitigate hash collisions, hash per file is stored as two parts:
@@ -924,7 +967,7 @@ To supply user with ability to track File acquisition and editing history, FSOS 
 3. Adrift protection
     To protect the versioning histories from adrift, they are stored in secure vaults accessible only by FSOS or associated FSD(FileSystem Driver), if the endtarget of operation is not the first file itself, but a ZeroCopy protocol's filelink object, then, just like a metadata, the DPC will be stored in it instead of the file content source.
 4. Provenance Tree
-   FSOS.RequestProvenanceTree( FILE_DESCRIPTOR ) will return the Proves for current and previous file versions, tying all together.
+   FSOS.RequestProvenanceTree( FILE_DESCRIPTOR, var Tree ) will return the Proves for current and previous file versions, tying all together.
 
 ##### Data Integrity
 
@@ -932,7 +975,7 @@ Read-write operations must come with automated retry attempts, with time to wait
 
 Operation Queues:
 1.If operation fails, Queue stack, for the write/read operations must either be at all not orchestrated by FSOS, or orchestrated by FSOS's request, via other means - Angelic Bus with "restore from drive" functionality or else.
-2. Write Queue (FSOS_WQ) parameters and execution stack must be handled with the Angelic Bus + extended bus schedule queue control with tracking of the maximum size, if the task is in the working state, then it must be popped off the queue only after the finish, and Error event must be appended to the Angelic Bus instead, so that the next FSOS queue reading operation will know how many times the task failed and will remove it upon reaching the limit, limit check must strictly follow the no-ERROR practice: strict comparison with Error Count > 0 > ERROR_LIMIT, not Error Count = ERROR_LIMIT + 1.
+2. Write Queue (FSOS_WQ) parameters and execution stack must be handled with the Angelic Bus + extended bus schedule queue control with tracking of the maximum size, if the task is in the working state, then it must be popped off the queue only after the finish, and Error event must be appended to the Angelic Bus instead, so that the next FSOS queue reading operation will know how many times the task failed and will remove it upon reaching the limit, limit check must strictly follow the no-ERROR practice: strict comparison with Error Count > ERROR_LIMIT OR Error Count < 0, not Error Count = ERROR_LIMIT + 1.
 Same with read operations. Angelic Bus time-vbased invalidation must be used in order to invalidate the outdated task and return the Failure message instead.
 3. Both time, size and count limit must be set in FSOS configuration by the OS Core and can be edited by the System Administrator.
 
@@ -1052,7 +1095,7 @@ Apart from just the conceptual weights, a proper Workspace must have its own Wor
 Configuration of Workspace must provide a way to execute certain appointed by user actions when specified event occurs -  an [Angelic Bus, Listener.EndPoint]
 Configuration of Workspace may also contain lists of appointments for metafied SyeOS-native apps, such lists will be:
 1. Selected Metafied UI layouts for applications
-2. So-called "Meta-apps" layout list [refer to Configuration logic, Meta-apps]
+2. So-called "Meta-apps" layout list [refer to ABI, Meta-app]
 
 ##### Workspace Events
 Workspace Load
@@ -1089,7 +1132,7 @@ Combined control types:
 
 0. Z-order [Label: display; Button: pin/unpin; Slider: assign; regulator: button+slider; graph: Z-order; list: attach to Z-order of other window(list of windows)]
 1. Assigned Workspace/Screen numerical ID [Label: display; Button: pin/unpin; Slider: assign; regulator: button+slider; graph: Screen ID; list: WorkScreens]
-2. TEC [Label: display current coeff., burron: freeze/unfreeze process; slider: change process priority; regulator: button+slider; graph: TEC]
+2. TEC [Label: display current coeff., button: freeze/unfreeze process; slider: change process priority; regulator: button+slider; graph: TEC]
 3. Sound Level [Label: current Db; button: mute/unmute; slider: regulate volume (in percents); regulator: slider+button; graph: over-time volume Decibels; List: audio output device]
 4. Microphone Level [Label: current input sound volume Db; button: mute/unmute; slider: regulate volume (percents); regulator: slider+button; graph: over-time Microphone sound level; list: audio input devices]
 6. RAM usage [Label: current count used (in optimized units, like kB, mB, gB, etc); button: limit/unlimit; slider: regulate max; regulator: button+slider; graph: RAM usage]
@@ -1130,12 +1173,6 @@ Limited or unique control types:
 15. Record audio Start/Pause/Stop
 16. Screen record prohibit on/off
 17. Audio record prohibit on/off
-
-#### Meta-app
-Meta application is type of application constructed by specifying Meta-app layout, determining the required APs, set of required apps/framework apps, their CCL & HoDAP interaction layout and if needed - their unified Metafied UI layout file or/and their respectible application windows layout.
-After creating a proper Meta-app layout it can be installed locally or globally as a ULApp package.
-
-_Meta-app layouting can be used to construct IDEs from Code Editor, File Navigator, Compiler and Graphical Debugger applications._
 
 #### Scriema
 _(analog for Javascript & JSON -> Poetic Script Language [Script + Poema -> Scriema, *.sp file extension] )_
@@ -1245,8 +1282,8 @@ Security in Scriema is controlled by compile-time flags and run-time configurati
 2. Mode support on/off for each mode separately
 3. Finality of the changes (any change performed on the configurations made above) - as a separate configuration.
 4. Re-definition/abstraction wrapping/fail with error - how to act, when the already defined symbol is re-defined (out of the regular scope of the script and inside, separate configuration markers) and enable/disable strict mode, in which unresolved identifiers and "floating" states will be treated as an error.
-4. Freeze/Heat - use the pre-compilation and script cache or not (interpret/JiTC)
-5. Enforce only global localizations (ignore local localizations supplied side-to-side with script collection/script)
+5. Locked Freeze/Heat - use the pre-compilation and script cache or not (interpret/JiTC), downstreamly can only be set to more limited option by the caller/script itself.
+6. Enforce only global localizations (ignore local localizations supplied side-to-side with script collection/script)
 
 
 ### Section about UX & UI
