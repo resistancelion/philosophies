@@ -1,7 +1,7 @@
 # SyeOS (Systemic OS)
 **Author: the same old Lion**
 
-_Version: 4.5.5.4_
+_Version: 4.5.6.4_
 
 #### Introduction
 Modern user interface systems are now targeted at giving programs full control over hardware and data, without asking where the data goes and why, despite having almost developed measures to intervene or limit scope of the access per application, and per process.
@@ -164,6 +164,72 @@ std::sort(indexArray.begin(), indexArray.end(), [&](size_t a, size_t b) {
 MyHeavyObject &result = arrayData[indexArray[requestedIndex]];
 ```
 
+Use Pointer Buffer Conveyors instead of cold-state concatenation when the data flow is vastly dynamic and fast changes are required for fast data actualization, while the very data fragments are used in different application place or could be altered via different Network Server's clients.
+Example for string conveyor:
+
+```cpp
+#include <iostream>
+#include <string_view>
+#include <vector>
+#include <variant>
+
+class StringConveyor {
+private:
+    using ChainElement = std::variant<const std::string_view*, std::string_view>;
+    std::vector<ChainElement> m_chain;
+
+public:
+    StringConveyor() = default;
+    
+    void append_dynamic(const std::string_view* dynamic_str_ptr) {
+        m_chain.push_back(dynamic_str_ptr);
+    }
+
+    void append_static(std::string_view static_text) {
+        m_chain.push_back(static_text);
+    }
+
+    void render_to_interface() const {
+        for (const auto& element : m_chain) {
+            if (std::holds_alternative<const std::string_view*>(element)) {
+                const std::string_view* ptr = std::get<const std::string_view*>(element);
+                if (ptr) {
+                    std::cout << *ptr;
+                }
+            } else {
+                std::cout << std::get<std::string_view>(element);
+            }
+        }
+        std::cout << "\n";
+    }
+};
+
+int main() {
+    std::string_view firstName = "John";
+    std::string_view secondName = "Doe";
+    std::string_view jobTitle = "Developer";
+
+    StringConveyor chain;
+    
+    chain.append_dynamic(&firstName);
+    chain.append_static(" ");
+    chain.append_dynamic(&secondName);
+    chain.append_static(" is working as ");
+    chain.append_dynamic(&jobTitle);
+    
+    chain.render_to_interface(); 
+    
+    jobTitle = "Team Lead";
+
+    chain.render_to_interface();
+
+    return 0;
+}
+
+```
+*Example, in real application use solid pointer stack instead with no logic deviations inside conveyor renderer/outpasser
+
+
 ##### CRM: SyeCore
 
 P1 The parts of the code must be separated into distinct categories by underlying result of malfunctioning:
@@ -179,12 +245,15 @@ If logging can be avoided without information loss, then it must.
 If logging cannot be avoided due to it being a cause of information loss, then the logging priority must be introduced:
 If the critical code part has a relief assigned times, the log scope must be accumulated within the application and be transfered only within this specific time.
 If the parallel log reporting is possible, then the program should report logs in parallel, freeing up execution time fort the main code cycle, critical for the system stability.
+Proper to use Write-Ahead Log (WAL) with delta model: if the event repeat itself often, refer to the log line with new timestamp instead of repeating the whole event again (developer is responsible to choose between storage vs. computing resource leap), to maintain log integrity, append-only logging mode is required.
 
 P3 Pragmatic informational interrupts
 Operator notification process MUST NOT interrupt the critical code execution.
 Operator notification must be thought after the design of the operated system type, if it requires operator high attention span on multiple things or one dashboard requires multiple operators, the warning, cautions and logs must not interrupt the operatory process itself either, but point to mission critical information (if any)
 
 ##### CRM: Aerospace Cyclic Executive Architecture
+
+Applicable to the tasks with repeating passive polling, where Event-Driven model fails (Hardware Drivers, constant state monitors, ...)
 
 P1 Time Partitioning:
 Process/Container must receive a dedicated, strictly counted **Operational Time Window** in which 0 other processes can crawl (example: 40 ms every 100 ms)
@@ -193,7 +262,7 @@ P2 CCL Schedule Table
 **CCL** calls must execute not by dynamic request, but by strict, assembled schedule. If the program asks hardware or other program to respond, the request got stored in a buffer and gets deployed only when the strictly assigned cycle tact arrives.
 
 P3 Main+ISR Lockdown
-Asyncrhonous interreptuions from the real software gets blocked(ignored) or isolated throught ***Angelic Bus**. Programs must relay only on static «state» snapshots
+Asyncrhonous interruptions from the real software gets blocked(ignored) or isolated through ***Angelic Bus**. Programs must relay only on static «state» snapshots
 
 P4 Main+ISR Lockdown Buffer Overflow mitigation
 To mitigate the Buffer must have unification (no two exact requests) and a request limit for Handle_ID
@@ -226,8 +295,9 @@ Each and every hardware layer interaction must be tunneled through filter, limit
 Identificating data outside of the System Core Applications undergo masking procedure, and for identifiers that must be exposed - variability:
 HWIDs, device partnumbers, device names must be masked for Outside-Of-System-Core diagnostics, for example removable device HWIDs and drivers used must not be exposed to external software, instead it must be masked to "blank" or confusing data.
 MAC adresses for networking hardware must mutate frequently to avoid SigInt procedures from external (non-on-the device) intellegence and confuse internal (on-device: apps) intellegence, if any is present.
-
+NATs masking must be in action to prevent ULApps and de-elevated containers from fingerprinting network traffic details: separate NATs for containers by default, IPV4<>IPV6 swapping for confusion, IP randomization as configurable parameter.
 Raw hardware data (streams) - visual, audio, etc -> Refer to further documentation, application isolation philosophy apply.
+This NAT practice must strictly apply not only to the ingoing traffic and inside tables, but also to the outgoing network traffic - site names, IP adresses or proxy endpoints must not match the real ones, example: proxy.com:1001 instead of SomeProxyCompanyVPNprovidername.net:2003
 
 ##### Hardware management security
 
@@ -287,9 +357,9 @@ If the App Proccess is calling another Application to be instantiated as a new P
 If the App Process is the Process called into instantiation by other App Process, it is considred Children by PS.
 Parents by PS can only use CCLs on Children application processes if they have their declared ACL permissions, otherwise they are forbidden to; They cannot use direct control of the RAM/VRAM of the children processes.
 Parent by PS can specify the new process's start-up parameters, limit or expand the Children execution context (within its own eligibility spectre), provide to it HoDAP access and manage the Process's execution state (freeze/unfreeze/terminate, lower Time Priority).
-Being Parent by PS absolutely does not equal to being Parent by AS, the caller application cannot fully manage the app called, instead it is just providing to it its own or even more limited execution context, it doesn't automatically grant permission to execute CCL calls, their list must be negotiated.
+Being Parent by PS absolutely does not equal to being Parent by AS, the caller application cannot fully manage the app called, instead it is just providing to it its own or even more limited execution context, it doesn't automatically grant permission to execute CCL calls, their list must be negotiated through Sibliage API during the run time.
 Neigbours by PS are processes called within the same execution context (container).
-Neighbour and Children apps cannot execute CCL calls, exchange HoDAPs without explicit Acces Policies, declaring two apps to be eligible to be classified as a Relatives by PS grants them access to calling specified list of CCL calls.
+Neighbour and Children apps cannot execute CCL calls, exchange HoDAPs without explicit Acces Policies, declaring two apps to be eligible to be classified as a Relatives by PS in ACLs before the run-time (ACL/meta-app declaration) grants them access to calling specified list of CCL calls.
 
 _To handle the process finalization tree, the metafied framework apps are called from Metafied UI Provider Service (MUIPS) instance, positioning the process as a Children, to which the MUIPS has limited operational access, and thus can call events assigned to visual elements and metafied framework app should then be able to re-run and re-fill the instance of MUIPS if it crashed separately from the Children application, filling values in its visual elements where needed, this way the metafied framework type application shouldn't have excessive information about hardware rendering and HID._
 
@@ -298,8 +368,9 @@ _To handle the process finalization tree, the metafied framework apps are called
 CCL functionality strictly must be isolated in its own containment (presumably, VMM subroutine/sub-service):
 To prevent Return-Oriented Programming (ROP) attacks, memory corruption exploits, and reverse-engineering of memory mappings, no application or process is permitted to read raw virtual memory pointers or entry-point addresses of other processes or system meta-libraries via CCL tables without explicit Access Policy permission.
 
-1. Shadow Call Handle Tables: VMM and the OS Loader intercept all dynamic link requests and compile a unique, isolated, read-only translation map for each container context. Instead of real memory addresses, applications receive abstract, rotated session tokens (e.g., Handle_ID: 0xAF31).
-2. Late-Stage Runtime Routing: Real address binding occurs on-the-fly inside the kernel or VMM/VMM subsystem during execution. The process requests a call via Handle_ID, and the OS Core resolves and jumps to the obfuscated memory address without exposing it to the application's register visibility scope.
+1. Shadow Call Handle Tables: VMM and the OS's (Applications Binary File) Loader intercept all dynamic link requests and compile a unique, isolated, read-only translation map for each container context. Instead of real memory addresses, applications receive abstract, wrapped session tokens (e.g., Handle_ID: 0xAF31).
+During the crash condition, if the required pre-requisite application is meta-app, conststing of the stacked together libraries/applications, the whole stack must be re-launched according to the specified (by developer) launch sequence in meta-app file, otherwise the separate service/library/application must be restarted with the latest known task parameters, if the execution fails 3 times in a row, critical execution error is issued and application follows onto the next task.
+2. Late-Stage Runtime Routing: Real address binding occurs on-the-fly inside the Core or VMM/VMM subsystem during execution. The process requests a call via Handle_ID, and the OS Core resolves and jumps to the obfuscated memory address without exposing it to the application's register visibility scope.
 3. Vault Header Lockdown: Reading of dynamic headers and meta-library symbol layout tables inside the process space is strictly disallowed (PROT_READ is stripped from metadata spaces). Any unauthorized attempt to probe or scan memory for raw address disclosures (Address Leak Attempt) is reported to Overseer as Red/Black explicit malware activity, triggering Immediate Container Termination.
 
 ###### Pipelining and HoDAPs (VMM)
@@ -319,7 +390,7 @@ Handle_ID index in Shadow CCL Table is passed, upon calling OS translates the ma
 When used: signaling, event notification, complex application logical intertwining (meta-apps, libraries, meta-libraries, etc)
 
 4. Class instance (Proxy Interface Table routing):
-The object persists within the Dedicated Kernel Pool or within the Owner Process memory, the target user of the Pointer receives new Shadow CCL Table Handle_ID for the Proxy Interface Table, routing the object's fields as either Constant, Variable or Method through previously mentioned VMM routing processes.\
+The object persists within the Dedicated Core Pool or within the Owner Process memory, the target user of the Pointer receives new Shadow CCL Table Handle_ID for the Proxy Interface Table, routing the object's fields as either Constant, Variable or Method through previously mentioned VMM routing processes.\
 
 For the Unwrapped Pointer(HoDAP):
 **VMM** maps **HoDAP** from its memory segment onto both applications simultaneously.
@@ -344,26 +415,7 @@ To estable the connection, agreement between users is required, but to close, co
 1. if the user is at lower tier, the connection will be closed for the user only
 2. If the user is at higher tier and the hardware running the Workspace is functioning as the Mainframe (the user with the higher privelegies level is not local too), then the action selected by the System Administartor will be executed
 3. If the user is the host, then the connection will be closed.
-
-#### HWID filter services: hardware capabilities masking
-
-A set of user-controlled options per Workspace/Application/Process
-
-Keyboard filter option to change the typing speed and error count (the typed key sequence will be recorded and routed, when possible, on-fly or after the record)
-Keyboard layout masking (to hide the count of keys available)
-Mouse filter option to mimic different mouse DPI, response rates and user-specific navigation patterns (navigation patterns for touchpad and physical mouse differ, touchpad has more stutters).
-Video stream masking through drawing applications with another bit depth, color pallete or resolution configuration and then upscaling/downscaling if needed. 
-CPU/GPU cycle skip (pause) specific to app context - to imitate different clock speed, skip/pause application execution for configured N of cycles/for targeted clock rate.
-Timezone and time error masking - assigning to a container a different (presented to it) timezone or even a clock error (adrift from the real UTC time):
-Three distinct approaches could be used:
-1. **CLS CRM: Aerospace Cyclic Executive Architecture**, P3:
-  Isolated process/container is executed in this environment to prevent its logic of detecting isolation by analysis of asynchronous Memory Bus delays. 
-2. **CSAC** simulation
-   **CSAC** unit driver will be replaced with specific counterfit for simulating the timing intervals, cutting down or expanding **timestamp** when needed.
-3. **CPPS** altered version
-   **CPPS** will be replaced with slightly altered version to edit the chained time event sequences and provide virtualized **CSAC** information
-To note, any of those must be used in parallel with FSOS replacement masking techniques.
-
+   
 #### Crypto and passkeys
 
 ##### FileSystem hash integrity
@@ -387,20 +439,63 @@ When the system is started up, it must lock down at least its own Core Applicati
 On the other half, the source code of every application must be stored in a package store and must be available for redaction, but thus way that both Core Application and System Level Application editing will require the Machine Settings Administrative authorization.
 If user requires, then compilation process will be performed, the resulting binaries then will be updated on the next system start-up/reboot.
 User-Level Application modification during the user session, on the other hand, won't be locked down by default, but it must be provided to user as machine-wide or/and user-wide setting, the machine-wide setting will act as a HAdE.
+Such lockdown must be effectuated as both hardware lock on driver/Lowe-Level Supervisor (>Bootloader) level and in-system Access Policy strict limitation not to write to the Binaries location during the normal OS loop (lifted only in system update mode).
+LBA lockdown API command must be issued during the initial Core start-up sequence, if the suitable Bootloader in use, access isolation hypervisor will be put to use, as a means of semi-easy routine to follow, OS could make use of the encryption services to simply keep part of the binaries encrypted after the installation/update process and keep decrypted binary code only in RAM during the operation loop (do not include in hibernation file).
+
+##### IOMMU/DMA lockdown
+
+1. OS must deprecate IOTLB when unmapping or close race conditions met for any device.
+2. If Bootloader is not one of the known to have IOMMU supervisor, start-up through own pre-Core Virtualization Hypervisor, wrapping the peripherals for proper isolation.
+3. No automatic removable device should be authorized automatically - require to accept removable device in the system, if it is not the only HID of its kind present; during the screen lock, ignore the unknown HID devices (no automatic driver pairing) + display one notification marker about attempt to install/insert unknown device(s) while the operator's session was locked.
+4. OS must force VMM to split critical Core Applications and SLApps memory from the driver memory partitions when possible.
+
+##### Drivers lockdown
+
+Lowest level hardware drivers (working without virtual gaps, directly accessing the hardware itself) must be locked down through a following means:
+1. Memory partitioning and hard lock - the effective execution code must not mix with the memory region dedicated to the flyweight/hardly processed data, so it will be locked from any Write operation during the OS functioning cycle - only read (and Core curated renew, if hardware is too old) is allowed.
+2. Strict prohibition of flashing the onboard devices without entering a hardware update mode (Intel MEI flash/VBIOS update/SSD MCU hypervisor update must be disallowed under regular Core work mode) - reinforced by IOMMU/DMA mitigation
+
+##### Framebuffer/GPU lockdown
+
+Simple as that:
+Limit direct access to the GPU memory buffer to the trusted System-Level Application (e.g Window Manager) for further downstream access wrapping.
 
 ##### Bootloader timestamp protection
 
 Proper timestamping with unchangable CSAC (Chip Scale Atomic Clock) is highly advised.
 Every hibernation, boot-up, restart and shutdown attempt must be timestamped with the current system clock and logged for some time in memory readable only by the OS Core [encrypted with autogenerated passkey].
-Then, to prevent "time-dillation" cryptography attacks, the OS must reject attemp to boot-up if the system time is lower or exact to the latest logged event.
+Then, to prevent "time-dillation" cryptography attacks, the OS must reject attemp to boot-up if the system time is lower or exact to the latest logged event, error correction = 2-3x measurement error margin.
 
 ##### Bootloader encryption with TPM/Hand-Held or Built-in Cryptvault
 
-Advised: buil-in cryptvault activable only by biometric identification
-Less advised, but ok: TPM/plugged-in Hand-Held cryptvault
+Bootloader main executables+configuration separation support: bootloader initiator will decrypt the bootloader executables and configuration files during the system start-up/wake-up process using unique passkey, provided by the encryption module or the user.
+
+Advised: buil-in cryptvault module paired with biometric identification restriction and automatic decryption/encryption process separate from the main CPU.
+Supported: buil-in cryptvault module only providing the encryption keys (CPU-side cryptography).
+Supported: TPM/plugged-in Hand-Held cryptvault
 Supported, but not advised: manually entering passkey string
-Supported, but not advised: no encryption
-Bootloader can be configured in a way, that it will be encrypted with the unique passkey, provided by the encryption module or the user, so the bootloader will be decrypted during the system start-up/wake-up process.
+Supported, but not advised: no encryption.
+
+If chosen, Bootloader will be encrypted during the initial set-up, any update procedure couldn't be done inside the guest OS and requires using a separate Bottloader Update mode with offline ready-made upgrade pack (even if loaded from the main OS data partition).
+
+
+##### Bootloader parition management
+
+1. To support sharing block device swap location(s) between OS-s and automatically select OS to load, Bootloader must store single adress line to the OS image for each swap block device (partition/file) present.
+Upon resuming from S1 event, Bootloader must load recent OS according to the event log and related image adress line section tied to the swap, if the OS is loaded manually from the group of OS-s tied to the same swap, Bootloader must wipe the swap if currently selected OS is not the one previously interacted with the swap.
+2. Configuration option to always wipe out swap before loading all/specified OS image(s)
+3. Configuration option to specify input key and waiting time for manual swap wipe.
+4. Configuration support for storage partition/range lockdowns upon loading/not loading specific OS image (negative/positive marker):
+A. LBA range/TCG Opal pre-boot lockdown command.
+B. GPT guid + flag masking -> store real GPT table+guids+flags for specified endpoint once at the lock event, then make sure it doesn't match the stored table until unlocked, during the normal operation and lockdown liftoff nullify the prepared stored GPT table file (fill with 0s, if non zeroed-out -> needs table re-arrangement before proceeding to boot)
+C. VM Hypervisor:
+Wrap OS Core into isolated environment (Level -1), which won't have any file system driver and only know the alignment restriction data required to accept/deny operation at the given Logical Block Alignment position.
+During the boot process, bootloader will forcefully enable Intel VT-x/AMD-V flags, prepare the respective EPT/NPT to intercept drives MMIO registers and forward it to IOMMU, wrapping the guest OS inside a single virtualization frame, which will tunnel communication between core and storage devices;
+During the data exchange loop, Bootloader's Hypervisor will deny communications (SQEs) if they fell under the limitations (Start Block + End Block, write[0x01]/read[0x02] operation), replacing the response with error stack instead;
+Intel VT-d/AMD-Vi must be configured by the Bootloader Hypervisor to limit DMA feature for storage devices to only Hypervisor's physical memory region.
+Plus protocol/config to limit particular content of the storage drive to be read only once after the hardware wake-up/start-up.
+**Note: BitVisor**
+
 
 ##### Cryptvault Password Provider Service (CPPS)
 _**Core OS Application**_
@@ -448,7 +543,7 @@ _**SLApp**_
 Password Manager must store the data encrypted by the Cryptvault Password Provider Service and behave mimicking it, providing a management service for passwords, that are known to user and can be changed by user, for example website credentials.
 Despite being resemblant of the Cryptvault Password Provider Service, the Password Manager must be managed by the user level of the privelegies, and posses a default functionality like the password DB export (witout the encryption key to the passwords themselves included in it, it will still be encrypted), password generation if needed and such.
 
-##### Obstructography
+##### Obstructography/Steganography
 
 All cryptography functions must work in ct-time mode (Constant Time of Execution), where only the content encryption/decryption length influences execution time (as in LibSSL standards)
 if the direct ct-time function code is impossible to implement, a delay functions must be used to burn up CPU cycles to make the function always execute within the same cycle count, a mix of both is suggested if the passkey and data has known maximum length to supress even intelligence analysis about how many characters the passkey or the data consist of.
@@ -582,7 +677,7 @@ CLS compliance is measured afterwards, by checking source code against list of {
 Run-time analysis
 
 Safety scan
-If the program Thermodynamical Activity (CPU/GPU load) is way too dependant on the HoDAP inbound traffic content, the analyser lowers the application secureness score, as it has some inefficiencies or hidden stenographics. The measurement will be taken on the average when the different test data pattern will be applied.
+If the program Thermodynamical Activity (CPU/GPU load) while serving the data processing target is highly altered by low changes in the HoDAP (processing OnDe shift > X times traffic OnDe shift. Statistics may be collected from the regular applications and on-average scores used after the constant SyeOS releases, paired with on-average available modern day heuristics for other systems. Hard limit from the pre-calculated maximum computational load for the traffic format used, must be as a fallback measure) m inbound traffic content, the analyser lowers the application secureness score, as it has some inefficiencies or hidden stenographics. The measurement will be taken on the average when the different test data pattern will be applied.
 
 Performance scan
 The dynamic TEC measurement will be used to monitor quantity of activity spikes (TEC fluctuational fade/stabilization/spike) during execution of complicated mathematical operations will be added to OnDe analysis score.
@@ -667,12 +762,36 @@ Sessions of acessing the removable devices must be run inside a separate contain
 User must be warned when using media with volatile FS, such that can be used to execute code or can be damaged through operational halt, such FS must not be supported to format media into:
 exFAT, FAT4
 
+##### HWID filter services: hardware capabilities masking
+A set of user-controlled options per Workspace/Application/Process
+
+Keyboard filter option to change the typing speed and error count (the typed key sequence will be recorded and routed, when possible, on-fly or after the record - configurable)
+Keyboard layout masking (to hide the count of keys available)
+Mouse filter option to mimic different mouse DPI, response rates and user-specific navigation patterns (navigation patterns for touchpad and physical mouse differ, touchpad has more stutters).
+Video stream masking through drawing applications with another bit depth, color pallete or resolution configuration and then upscaling/downscaling if needed. 
+CPU/GPU cycle skip (pause) specific to app context - to imitate different clock speed, skip/pause application execution for configured N of cycles/for targeted clock rate.
+Timezone and time error masking - assigning to a container a different (presented to it) timezone or even a clock error (adrift from the real UTC time):
+Three distinct approaches could be used:
+1. **CLS CRM: Aerospace Cyclic Executive Architecture**, P3:
+  Isolated process/container is executed in this environment to prevent its logic of detecting isolation by analysis of asynchronous Memory Bus delays. 
+2. **CSAC** simulation
+   **CSAC** unit driver will be replaced with specific counterfit for simulating the timing intervals, cutting down or expanding **timestamp** when needed.
+3. **CPPS** altered version
+   **CPPS** will be replaced with slightly altered version to edit the chained time event sequences and provide virtualized **CSAC** information
+To note, any of those must be used in parallel with FSOS replacement masking techniques.
+
 ##### Workspace and Virtual Machine HID capture
 
 If needed to avoid detection of slipping through information by exposing that certain key combinations do not ever execute within the Workspace or Virtual Machine, giving potential or hypothetical spyware a data reference, an alternative than a sequence to escape the encapsulation HID capture must be provided by SyeOS - a hook to respond on the pressing of power/reset button (not the event of lid closing for notebooks! important to not mix those up) - when the power button while inside an Workspace with active HID isolation (and there are no multiple HIDs, for example, keyboards/touchscreens to be associated with multiple screens), the SyeOS should just switch control back to the main host OS.
 Configuration entries for Workstations with HID isolation: 
 ReturnToHostESbyPowerButton (Boolean)
 SendToIsolatedEPowerButtonEvent = Mask (Send/Do not & Accept/Dismiss Isolated Environment shutdown) - if the flag Do Not Send is present, then the ACPI event won't get inside the Contained Environment's Angelic Bus or VME's ACPI device emulation.
+
+##### Noise pattern emulation
+Microphones, video cameras and other data capturing devices with different tiers of quality and imperfections in the matrices(if present) can be fingerprinted by comparing the noise patterns, such noise patterns must (by option) undergo filtration and masking.
+
+0. Layer 0: stripping away camera lense or sensor noise/microphone surrounding area noise/RF transfer data obstruction analysis noise
+1. Layer 1: applying variable or configured noise pattern atop of the "cleaned" data to specify the fingerprint for the current Workspace.
 
 ### Performance and optimization
 
@@ -727,6 +846,7 @@ FSOS must have user-defined (on machine's administartor privelegies level if it 
 7. Memory tiers & RAIDs configuration
 8. MHS reporting (on/off)
 9. Prove collection policy: MASK {content, metadata, FileSystem location}
+10. Shredding in place of erase (permanent deletion action)
    
  Cryptvault Password Provider Service or Password Manager based encryption process must take place before the unification or prohibition process.
 
@@ -736,16 +856,33 @@ FSOS must have user-defined (on machine's administartor privelegies level if it 
 
  Compatibility provisioning of Memory Health Service, supplying it with mundane operation statistics such as what was the data write and data read speeds during every operation
 
- If the FSOS is operating with files inside the RAM DS situation, the hashing routine must occur before writing to the lower level drive, operating ZFS semi-uniformely between drives, keeping the logic that the non-persistent memory devices are not suitable to house the _only_ copy of the file, and thus unification with unwritable or non-persistent media **must NOT occur** too.
+ If the FSOS is operating with files inside the RAM DS situation, the hashing routine must occur before writing to the lower level drive, operating ZFS semi-uniformely between drives, keeping the logic that the non-persistent memory devices are not suitable to house the _only_ copy of the file, and thus unification with unwritable or non-persistent media **must NOT occur** too. Shredding routine must be specified for RAM DS separately, instead of shredding FSOS will simply nullify the RAM region.
 
 The optimizatory logic of stripping away the metadata must also apply when the file write is executed, to avoid re-writing or scanning file when only its metadata was edited, for such a fast pattern scan must occur before the further operations
 Blank files must do not undergo hashing process and skipped instead, if the filelink pointing to the NULL (not a deprecated or unexisting pointer in the FileSystem, but literal blank) it is considered to point to empty file, so if the metadata is present, the only information to be gained is metadata.
 If FSOS detects that application never goes into analyzing proper file's metadata before loading it, it will support edited file version with metadata placed in respectible alignment (detection algorithm is simple: the file read request occurs, but file FS metadata read event didn't occur)
 
-Inodes of the encrypted files do not undergo hashing or plain indexing procedures, they are protected, so if the file is to be encrypted, the content will get hashed AFTER the encryption procedure and do not participate in ZFS-like deduplication pool.
+Inodes of the encrypted files do not undergo hashing or plain indexing procedures, they are protected, so if the file is to be encrypted, the content will get hashed AFTER the encryption procedure and will not participate in ZFS-like deduplication pool.
 
 OS Core Binaries and System Critical Files is also opted out from deduplication procedures.
-FSOS must provide API for user or an appliaction to exclude files from deduplication pool manually.
+FSOS must provide API for user and applications to exclude files from deduplication pool manually.
+
+Shredding procedures support for secure data wipes, through an API procedure/automated (if shredding is configured):
+Magnetic Media (hard drives, tape recorders): multi-pass rewrite with binary noise.
+Flash Media (SSDs, USB, SD cards, etc): single-pass rewrite with binary noise.
++ Downstream event call to the specific drive's driver to perform Physical Cache clean-up.
+Clean-up procedure is suggested, driver proposes the proper shredding technique without disclosing the full hardware descriptor/nature to the FSOS to mitigate bloat and fingerprinting.
+
+File write sequence:
+1. Forming new EntryInfo(EI) for the WAL appendage, scanning the easiest and more fast to verify changes
+ Measuring EI size, checking if the storage space is available -> writing EI with mask EI_P1_READY && EI_P2_UNREADY && EI_NO_CONTENT OR ERR_FSOS_NO_SPACE_LEFT
+3. Second-pass analysis, hash/stripped meta/etc
+ Measuring space required for EI change -> adding to the fields of newly formed EI, changing marker to the EI_P1_READY && EI_P2_READY && (Content/NoContent OR ERR_FSOS_NO_SPACE_LEFT
+4. Encryption of the content, on fail -> ERR_FSOS_CRYPTO_FAIL, no continuation to operation 5
+5. Measuring storage space available -> changed content being written to the data storage, marker is set to: EI_P1_READY + (whatever is here) + EI_CONTENT_PUT OR ERR_FSOS_NO_SPACE_LEFT
+
+Binary sum for marker when all tasks finished must equal 0. In case of error, the failed step adds EI_OP_ERROR to the marker.
+After the read/write operations finished as 2-3-5 or 2-5-3, FSOS sends related event to the Angelic Bus.
 
 ##### Hash collision avoidance
 To mitigate hash collisions, hash per file is stored as two parts:
@@ -776,6 +913,43 @@ To supply user with ability to track File acquisition and editing history, FSOS 
 4. Provenance Tree
    FSOS.RequestProvenanceTree( FILE_DESCRIPTOR ) will return the Proves for current and previous file versions, tying all together.
 
+##### Data Integrity
+
+Read-write operations must come with automated retry attempts, with time to wait.
+
+Operation Queues:
+1.If operation fails, Queue stack, for the write/read operations must either be at all not orchestrated by FSOS, or orchestrated by FSOS's request, via other means - Angelic Bus with "restore from drive" functionality or else.
+2. Write Queue (FSOS_WQ) parameters and execution stack must be handled with the Angelic Bus + extended bus schedule queue control with tracking of the maximum size, if the task is in the working state, then it must be popped off the queue only after the finish, and Error event must be appended to the Angelic Bus instead, so that the next FSOS queue reading operation will know how many times the task failed and will remove it upon reaching the limit, limit check must strictly follow the no-ERROR practice: strict comparison with Error Count > 0 > ERROR_LIMIT, not Error Count = ERROR_LIMIT + 1.
+Same with read operations. Angelic Bus time-vbased invalidation must be used in order to invalidate the outdated task and return the Failure message instead.
+3. Both time, size and count limit must be set in FSOS configuration by the OS Core and can be edited by the System Administrator.
+
+For RAID configurations:
+1. unsynchronous write/reads must be able to configure: if one of the RAID storages is full, use the other, if file is absent on one of the storages, use the other.
+2. Multi-source hash checks, trust order (Drive 1 > Drive 2).
+3. Daisy-chain write / Async write
+4. Daisy-chain read (stops if one drive has unproper hash/data) / Async on-reply read response
+5. Hash-checkup margin (if the write operation is currenly scheduled to the drive, but the hash is not yet the same, wait for the operation to finish N time units / -1 - skip the check if hash in the write operation matches the one in the other drives)
+6. Versionify-RAID - multiple data points (drives/partitions) for multiple versions of files (A: slice method: slice 1/2: version 1 will go to the drive 1, version 2 will go to the drive 2, version 3 will go to the drive 3, when version 4 appears, version 2 is moved to the drive 1, version 4 written to the drive 2. such configured by writing only the number's module: 1; B: requirement method: drive 1 houses only the first version, drive 2 houses only the oldest version, such configured by writting the number in "exact" order: -1 or +1) []
+
+For Hashing routine:
+1. Multi-core (async multi-pass) hash check - also will mitigate RAM error: N - core number (>=0) both read and write separately.
+
+Data Abundance Mode (The DAM):
+Configuration:
+1. EI abundance (>=0) - how much inodes/data reference and meta-info must be duplicated physically when writing on drive (1 or 2 entires will be still presented as 1 when reading/writing, only in deep service manipulation it will be possible to detec, or in the error log if something goes out-of-bounds)
+2. EI abundance mismatch behavior
+3. EI abundance Space Overflow behavior
+4. Content abundance (>=0)
+5. Content abundance mismatch behavior
+6. Content abundance Space Overflow behavior
+7. Shredding failure behavior
+8. Shredding test-pass before writing to the region the full content
+Space Overflow limit for EI/Content abundant writes is defined by EI/content general limitations.
+
+**Notes**:
+1. Errors while writing/reading must not trigger any outside-of-its-responsibility-scope actions by FSOS, for those - Angelic Bus listeners must be provided, if user to report the file content to remote server (e.g multiple NAS configuration), it must be configured by the user.
+2. for the configuration part, it is not made/read by FSOS, FSOS must not know here how to read/operate/parse configuration: it must be read by the COnfiguration Service and passed only as a Object-Driven/Method-Driven variable change/edition model tot he FSOS, same for Metadata stripping: if supported by some interpreting step, then use, if not - then ignore, yes it does introduce supply-chain weak point, but it offloads the unwanted functionality, model is library-based, so if anyone to harden security - they can configure compilation process to bake libraries inside FSOS, as well as to configure any other application - Core or user-space level.
+   
 #### Ext5 FileSystem Driver (Ext5FSD)
 _**Core OS Application**_
 
@@ -796,7 +970,7 @@ Ext5 also provide support for DPC storage.
 To speed up the overall system performance, its own Virtual Memory Manager must support statistics collection and different application & library loading practices.
 Statistic about methods/data at which memory adresses used must be collected internally, on the session basis (start-to-finish) and the average for the whole history of app/library use.
  
- ##### Binary file loading methods
+##### Binary file loading methods
 
 Memory adresses, found to be not used often or at all, will load into real physical RAM based on the load method selected:
 Cold Load:
@@ -805,13 +979,21 @@ Only part of the application/library will be loaded into the memory, and only on
 Hot Load:
 All of the library/application will be loaded into the memory.
 
- ##### RAM re-population cycle avoidance
+##### RAM re-population cycle avoidance
 
  For specified by the OS administrator application and OS Core Applications, if the option to write and request from multiple memory banks is present, then it should do such way, filing a Hedged Requests and returning to the execution context only the data, that was received the fastest, denying or ignoring the further responds on RAM queries.
 
  Also relays information about latencies, real speeds and segfault events to Memory Health Service.
+ 
+##### Isolation
 
- #### Application File Access Optimization (AFAO)
+Support for configured mode in which VMM will have memory page tables separated in different physical memory regions, so they won't be close to each another and won't be accessible through multiple means, but limited per-process/per-application (controlled by the SyeOS).
+
+To guard against L3 cache leak, Intel CAT / AMD QOS advanced cache partitioning must be used.
+
+Randomized Memory Layout (ASLR + VMM): rotate position of the guarded memory buffer every session, so that no same place will be occupied twice - rotate physical positions, not only wrapped memory adresses.
+
+#### Application File Access Optimization (AFAO)
  
  In the same manner, as VMM behaves with RAM memory fragments, some service in the OS [most likely task manager] must behave with task's files, while keeping the note in which container context the app was executed and omitting analysis of unsufficient files to monitor.
  The monitoring heuristics must analyze relation of read speed required (and how much application stales from the hikkups) - if the read rate is sufficient enough to make no real operational difference (measured by throughput from the program's inputting "HoDAP pipe" to the outputting "HoDAP pipe" either it be other file, data stream [audio for example] or pixel matrix; graphics drawing performance is measured by the fps metrics, for se).
@@ -929,7 +1111,7 @@ Limited or unique control types:
 9. Throw to the next Workspace/Screen
 10. Throw to the previous Workspace/Screen
 11. Throw to the upper Workspace/Screen
-12. Throw to the bottom Workspace/Screen
+12. Throw to the lower Workspace/Screen
 13. Take screenshot
 14. Record video Start/Pause/Stop
 15. Record audio Start/Pause/Stop
@@ -942,19 +1124,36 @@ After creating a proper Meta-app layout it can be installed locally or globally 
 
 _Meta-app layouting can be used to construct IDEs from Code Editor, File Navigator, Compiler and Graphical Debugger applications._
 
-#### Section about Scriema
+#### Scriema
 _(analog for Javascript & JSON -> Poetic Script Language [Script + Poema -> Scriema, *.sp file extension] )_
 _Ukrainian: Сцеома (Сценарна Поема)_
 
-Scriema uses direct HoDAP logic instead of Bash's FileSystem call-and-return philosophy, it is optimized for both Console calls and Scripted requests, since the two seem to not being separated in the SyeOS prior concepts.
-More importantly, it is oriented at the human language poetry and must support multiple language parsers for different localization packages
+Scriema uses direct HoDAP logic instead of CLI call-and-return philosophy, descriptors (Handles, Pointers) inside current Acess Visibility Scope are used instead: it is more tailed at NuShell approach, than text scriptual responses - text response, as in Python, must be returned via other means, by calling the respectible HoDAP (Descriptor) endpoint/writing to it.
+More importantly, it is oriented at the human language poetry and functions as translation layer between human-readible __clauses__ to Intermediate Representation tokens, then mapping them to the HoDAPs and execution the necessary actions, the endpoints and base logic stack doesn't change, so token order and nature can mutate freely - allowing support for multiple AST parsing for different localization packages.
 
-Writing example:
+##### Syntax and Intermediate Representations
+* Mapping Subject: descriptor, adressed in the text for direct retrieval:
+(example: Window -> MetafiedUIWM.WindowClass.CreateInstance())
+* Operation: executes an action on the given Mapping Subject, esentially a method/function-type of Mapping Subject, immediately called/executed after the fact - can be an internal logic operation to, like "Add" (adds number, or element to the element collection/array/set)
+* Qualifier: parameter or inscriptory property assigner - enum, number, direction, mask or role specificator (" with 4 pixels ", "by 4 pixels", "by five", "from Screen", "upper", "previous", "next")
+* Composer: conjunction specificator. 3 types:
+1. Linking ("and", ",") - supplies the local context in the next clause
+2. Collecting (":", "(" + Token + "," + Token + ")") - unpacks array, collection, set, enumartion or set of the child nodes.
+3. Isolating (paragraph, dot) - isolates the context from the other contexts, defines context abstraction layer
+4. Clarifying ("in", "from", "through") - ties sub-object or descriptor/Mapping Object ("Frame", "Border[0]" - "Border number 0", HoDAP)
+* Divided Scoper: function/method or macro-block with separate Paragraph/Chapter Name Header atop, ":" followed by a white-space character.
+* Footnote: external resolution table, which clarifies the exact adress, when vague or unfilled Mapping Subject is provided - for exmaple which ABI/theme/graphical engine to choose when text does not specify that.
+
+##### Pass example:
+
+Script:
 ```Scriema
 Вікно нове створити, і Рамою в 4 пікселя огородити, 
 і Раму кнопками п'ятьма ту наділити:
 Закрити, Розгорнути/Загорнути, Сховати, З Екрана Геть Подіти і Звук Прибрати
 ```
+
+Equivalent:
 ```cpp
 obj1 = Window.Create();
 obj1.Frame.Width = 4px;
@@ -969,12 +1168,65 @@ obj1.Frame.Borders[0].Buttons[4].Type = MuteUnMuteSound;
 
 ```
 
-Syntaxis Scriema uses:
-Linguistical AND for both (```cpp with X do ...```) and semicolon or dot separation in traditional coding languages
-Paragraph naming is sub-function declaration
-Footnotes as meaning(variable, method) declaration and value assignment for _floating_ unexplained statuses, for example graphic library disambiguation and so on
+Clauses:
+1. New Window -> $w0
+2. ATTACH Frame(width=4px) -> $w0.frame
+3. BIND Controls[5] -> $w0.frame.border[TOP]
+3.Items: [Close, FoldUnFold, HideToTray, ChangeWorkScreen, MuteUnMuteSound]
 
-> But scriema usual graphic library is HIGHLY advocated to use 
+##### Composition rules
+
+1. Footnote Resolution Table
+Every Footnote Resolution Table can come in betweenth of pages/scopes, difference between Footnote adress and Footnote resolver is simple:
+Footnote Number is specified AFTER the vague token by a superscript.
+Footnote Resolution tie to Number specified by a superscript BEFORE the statement or adress to resolve the issue.
+Footnote Resolution Table, despite its name can come either before or after the content it anchored to, Name atop of the footnote will signify a new Footnote, so will signify the start of a new numerical convention (e.g: ¹, ², ³, ⁴, ⁵ and then suddenly again ¹.) - this way Footnotes inside the same Scope can be stacked wherever operator likes to.
+Each vague Footnote resolved with a blank space will be treated as incoming argument
+Each vague Footnote resolved with a recursive exponent (e.g ¹*¹) will be treated as a list/collection transmutation of the vaguesness (the action will be performed to all feasible Mapping Subjects), if any parameter is specified inside the Footnote - it will be treated as filtering selector: ¹* Window *¹ will work as search limiter for the respected outcome, limiting the type of content in currently available scope to act upon and filter ¹* .Caption *¹ will function for all .Caption sub-parameters/sub-object of the feasible objects for the execution.
+Each non-usual definition can also contain dynamic tokenization, but cannot contain Footnote in itself, syntax as ¹Border¹.Caption is treated as an error.
+Any unresolved vagueness is a syntax failure.
+Subscripts and Superscripts is treated as different kind of Footnote stacks, so can use the same numbers, but cannot be intermixed in a single Footnote Resolution Table without dividing it.
+Subscripts are the output variable/parameters, stale or dynamic ones, stale can be specified as such, so then the *.sp single point will be treated as Defined Structure with strictly declared properties, singleton, traceroute for complex classification, or such.
+For the subscript - the definition can be too, have exponentional self-reference markes or supply set of filters or have clarificative declaration as for the outcoming type definition per se, it must start before any white-space character: "₁Boolean" will specify output to Boolean (same for input Footnote resolutions).
+
+2. Anaphora Stack - "and", "to" have clear stack of the links (last created object, last imported descriptor, last sub-container). If new noun of the same role follows - strict link or Footnote resolution required.
+
+3. Colons ":" vs ":":
+Colon after __verb__ with list is always iinterpreted as an indexed array ([0..N-1]), not as an arbitrary fields of structure.
+
+##### Localization
+
+Parser options:
+1. Letter reading convention: Left-to-Right, Right-to-Left, Top-to-Bottom, Bottom-to-Top.
+2. Subordinance layout: Left-to-Right, Right-to-Left (translated as Top-to-Bottom, Bottom-to-Top in those modes respectively), Center.
+3. Re-definition/abstraction wrapping/fail with error - how to act, when the already defined symbol is re-defined (out of the regular scope of the script and inside, separate configuration markers)
+4. Freeze/Heat - use the pre-compilation and script cache or not (interpret/JiTC)
+
+Localization can only be defined in a separate file, mapping the identifiers, subordination orders and parsing options.
+Localization package cannot re-map that the blank(white-space characters) cannot be used as a proper token content (string parsing and such done separately and still falls under the regular rules).
+Adding white-space character to the map, will result in critical error.
+
+Extension: *.sp-loc/*.sp-l
+
+##### Execution worklflow
+1. CLI
+In this mode, Scriema Interpreter functions as a one-line processing pipeline inside current session context
+2. Objected
+In this mode, Scriema Interpreter functions as a declarative graph with type, buffer and resolution checks even before the HoDAPs are interacted with (executed/resolved/action performed onto parameters/properties).
+3. ABI
+In this mode, pre-compiled scripts are run as a ready-made application.
+
+##### Security
+
+Security in Scriema is controlled by compile-time flags and run-time configurational features on parameters, with one-way changes that cannot be undone after the change (if not specified otherwise).
+
+1. Localization support: yes/no -> for the scope, can be translated to even house a different languages in one script or re-run the same script code multiple times one each another in different language interpretation, but all of these options must be under ability to limit them.
+2. Mode support on/off for each mode separately
+3. Finality of the changes (any change performed on the configurations made above) - as a separate configuration.
+4. Re-definition/abstraction wrapping/fail with error - how to act, when the already defined symbol is re-defined (out of the regular scope of the script and inside, separate configuration markers) and enable/disable strict mode, in which unresolved identifiers and "floating" states will be treated as an error.
+4. Freeze/Heat - use the pre-compilation and script cache or not (interpret/JiTC)
+5. Enforce only global localizations (ignore local localizations supplied side-to-side with script collection/script)
+
 
 ### Section about UX & UI
 #### Section about Metafied UI
@@ -1019,3 +1271,5 @@ To optimize code execution further, compiler flags for support of CPU-specific i
 # Conclusion
 if you think hard enough, all of the UI of SyeOS could be drawn inside a Console Shell…
 If you think hard enough, all of the Scriema features can be implemented through Emojiis or even regular Binary Instructions...
+
+Hollowed be the name of God, and Jesus Christ our Lord!
